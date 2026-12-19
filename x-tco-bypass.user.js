@@ -1,9 +1,9 @@
 // ==UserScript==
 // @name         Bypass t.co on X
-// @namespace    https://github.com/abdo2048/x-tco-bypass
+// @namespace    https://github.com/digital-bombyx/x-tco-bypass
 // @version      1.6
 // @description  Opens links on X.com directly and adds post copy buttons
-// @author       digital-bombyx
+// @author       digital-bombyx, abdo2048(Fork)
 // @license      MIT
 // @homepageURL  https://github.com/abdo2048/x-tco-bypass
 // @supportURL   https://github.com/abdo2048/x-tco-bypass/issues
