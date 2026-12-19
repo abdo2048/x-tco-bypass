@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Bypass t.co on X
 // @namespace    https://github.com/digital-bombyx/x-tco-bypass
-// @version      1.5
-// @description  Opens links on X.com directly, skipping the t.co redirect
+// @version      1.6
+// @description  Opens links on X.com directly and adds post copy buttons
 // @author       digital-bombyx
 // @license      MIT
 // @homepageURL  https://github.com/digital-bombyx/x-tco-bypass
@@ -23,6 +23,58 @@
 
     const TCO = /^https?:\/\/t\.co\//i;
     const ELLIPSIS = '…';
+    const TWEET_TEXT_SELECTOR = 'div.whitespace-pre-wrap, [data-testid="tweetText"]';
+
+    function injectStyles() {
+        const style = document.createElement('style');
+        style.textContent = `
+            .x-tco-bypass-copy-row {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-top: 8px;
+                font-size: 12px;
+            }
+            .x-tco-bypass-copy-btn {
+                appearance: none;
+                background: transparent;
+                border: 1px solid currentColor;
+                border-radius: 9999px;
+                color: inherit;
+                cursor: pointer;
+                font: inherit;
+                line-height: 1.25;
+                opacity: .8;
+                padding: 4px 10px;
+                transition: background-color .15s ease, opacity .15s ease, transform .1s ease;
+            }
+            .x-tco-bypass-copy-btn:hover:not(:disabled):not([data-copy-state]) {
+                background: rgba(127, 127, 127, .15);
+                opacity: 1;
+            }
+            .x-tco-bypass-copy-btn:active:not(:disabled) {
+                transform: scale(.97);
+            }
+            .x-tco-bypass-copy-btn:focus-visible {
+                outline: 2px solid currentColor;
+                outline-offset: 2px;
+            }
+            .x-tco-bypass-copy-btn:disabled {
+                cursor: wait;
+            }
+            .x-tco-bypass-copy-btn[data-copy-state="success"] {
+                background: rgba(0, 186, 124, .15);
+                opacity: 1;
+            }
+            .x-tco-bypass-copy-btn[data-copy-state="error"] {
+                background: rgba(244, 33, 46, .12);
+                opacity: 1;
+            }
+        `;
+        (document.head || document.documentElement).appendChild(style);
+    }
+
+    injectStyles();
 
     function toUrl(text) {
         text = (text || '').trim();
@@ -81,14 +133,37 @@
         link.href = realUrl;
     }
 
+    function findPostText(article) {
+        if (!article) return null;
+        return [...article.querySelectorAll(TWEET_TEXT_SELECTOR)]
+            .find((textDiv) => textDiv.closest('article') === article) || null;
+    }
+
+    function findPostTextForLink(link) {
+        const article = link.closest('article');
+        if (!article) return null;
+
+        for (const nested of article.querySelectorAll('article')) {
+            if (nested.contains(link)) {
+                const textDiv = findPostText(nested);
+                if (textDiv) return textDiv;
+            }
+        }
+        return findPostText(article);
+    }
+
     function processLink(link) {
         if (!TCO.test(link.href)) return;
         const realUrl = extractRealUrl(link) || resolved.get(link.href);
         if (realUrl) setRealUrl(link, realUrl);
+        const textDiv = findPostTextForLink(link);
+        if (textDiv) ensurePostButtons(textDiv);
     }
 
     function processAll() {
         document.querySelectorAll('a[href^="https://t.co/"]').forEach(processLink);
+        document.querySelectorAll('article div.whitespace-pre-wrap, article [data-testid="tweetText"]')
+            .forEach(ensurePostButtons);
     }
 
     // Links whose text is really truncated keep no full URL in the page. t.co
@@ -138,8 +213,132 @@
     async function resolveLink(link) {
         const tco = link.href;
         const url = await resolveTco(tco);
-        if (url && link.href === tco) setRealUrl(link, url);
+        if (url && link.href === tco) {
+            setRealUrl(link, url);
+            const textDiv = findPostTextForLink(link);
+            if (textDiv) ensurePostButtons(textDiv);
+        }
         return url;
+    }
+
+    function getPostText(textDiv) {
+        const clone = textDiv.cloneNode(true);
+        clone.querySelectorAll('a').forEach((link) => {
+            if (link.dataset.realUrl) {
+                link.replaceWith(document.createTextNode(link.dataset.realUrl));
+            }
+        });
+        return clone.textContent;
+    }
+
+    function getPostLinks(textDiv) {
+        const seen = new Set();
+        return [...textDiv.querySelectorAll('a[data-real-url]')]
+            .map((link) => link.dataset.realUrl)
+            .filter((url) => {
+                if (!url || seen.has(url)) return false;
+                seen.add(url);
+                return true;
+            })
+            .join('\n');
+    }
+
+    async function copyText(text) {
+        try {
+            await navigator.clipboard.writeText(text);
+            return;
+        } catch {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            textarea.style.left = '-9999px';
+            document.body.appendChild(textarea);
+            try {
+                textarea.select();
+                if (!document.execCommand('copy')) {
+                    throw new Error('The browser did not copy the text');
+                }
+            } finally {
+                textarea.remove();
+            }
+        }
+    }
+
+    const feedbackTimers = new WeakMap();
+
+    async function copyWithFeedback(button, getText) {
+        const previousTimer = feedbackTimers.get(button);
+        if (previousTimer) clearTimeout(previousTimer);
+
+        button.disabled = true;
+        try {
+            const text = getText();
+            if (!text) {
+                button.textContent = 'Nothing to copy';
+                button.dataset.copyState = 'error';
+            } else {
+                await copyText(text);
+                button.textContent = 'Copied';
+                button.dataset.copyState = 'success';
+            }
+        } catch (error) {
+            button.textContent = 'Copy failed';
+            button.dataset.copyState = 'error';
+            console.error('Could not copy post content', error);
+        } finally {
+            button.disabled = false;
+            feedbackTimers.set(button, setTimeout(() => {
+                button.textContent = button.dataset.copyLabel;
+                delete button.dataset.copyState;
+                feedbackTimers.delete(button);
+            }, 1500));
+        }
+    }
+
+    const textDivByRow = new WeakMap();
+
+    function createCopyButton(row, action, label, getText) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'x-tco-bypass-copy-btn';
+        button.dataset.copyAction = action;
+        button.dataset.copyLabel = label;
+        button.textContent = label;
+        button.addEventListener('click', (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            copyWithFeedback(button, () => getText(textDivByRow.get(row)));
+        });
+        return button;
+    }
+
+    function ensurePostButtons(textDiv) {
+        if (!textDiv.textContent.trim()) return;
+
+        const parent = textDiv.parentElement;
+        if (!parent) return;
+
+        let row = parent.nextElementSibling;
+        if (!row?.classList.contains('x-tco-bypass-copy-row')) {
+            row = document.createElement('div');
+            row.className = 'x-tco-bypass-copy-row';
+            parent.insertAdjacentElement('afterend', row);
+        }
+        textDivByRow.set(row, textDiv);
+
+        if (!row.querySelector('[data-copy-action="post"]')) {
+            row.appendChild(createCopyButton(row, 'post', 'Copy post text', getPostText));
+        }
+
+        const linksButton = row.querySelector('[data-copy-action="links"]');
+        if (getPostLinks(textDiv)) {
+            if (!linksButton) {
+                row.appendChild(createCopyButton(row, 'links', 'Copy links only', getPostLinks));
+            }
+        } else {
+            linksButton?.remove();
+        }
     }
 
     // Process links added while scrolling, at most once per frame

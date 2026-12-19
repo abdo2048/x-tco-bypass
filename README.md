@@ -16,6 +16,7 @@ Updates are pulled automatically from this repository.
 - Some links carry only truncated text (like `github.com/user/repo-…`) and no full URL at all. When you hover such a link (or click it), the script asks `t.co` where it leads: an anonymous request without cookies, made once per link. Truncated text itself is never used as a URL.
 - Each link's `href` is replaced with the real URL, so hovering shows where the link actually goes.
 - The script handles the click itself and opens the link in a new tab, so X cannot swap the URL. Middle click and Ctrl+click open the tab in the background.
+- Text posts get a **Copy post text** button. When the script has extracted one or more real URLs, a **Copy links only** button is also shown. Buttons briefly confirm when copying succeeds and follow the post text color in light and dark themes.
 
 ## Credits
 
