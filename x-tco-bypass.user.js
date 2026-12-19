@@ -1,17 +1,17 @@
 // ==UserScript==
 // @name         Bypass t.co on X
-// @namespace    https://github.com/digital-bombyx/x-tco-bypass
+// @namespace    https://github.com/abdo2048/x-tco-bypass
 // @version      1.6
 // @description  Opens links on X.com directly and adds post copy buttons
 // @author       digital-bombyx
 // @license      MIT
-// @homepageURL  https://github.com/digital-bombyx/x-tco-bypass
-// @supportURL   https://github.com/digital-bombyx/x-tco-bypass/issues
-// @updateURL    https://raw.githubusercontent.com/digital-bombyx/x-tco-bypass/main/x-tco-bypass.user.js
-// @downloadURL  https://raw.githubusercontent.com/digital-bombyx/x-tco-bypass/main/x-tco-bypass.user.js
+// @homepageURL  https://github.com/abdo2048/x-tco-bypass
+// @supportURL   https://github.com/abdo2048/x-tco-bypass/issues
+// @updateURL    https://raw.githubusercontent.com/abdo2048/x-tco-bypass/main/x-tco-bypass.user.js
+// @downloadURL  https://raw.githubusercontent.com/abdo2048/x-tco-bypass/main/x-tco-bypass.user.js
 // @match        *://x.com/*
 // @match        *://twitter.com/*
-// @icon         https://www.google.com/s2/favicons?sz=64&domain=x.com
+// @icon         https://icons.duckduckgo.com/ip3/x.com.ico
 // @grant        GM_openInTab
 // @grant        GM_xmlhttpRequest
 // @connect      t.co
